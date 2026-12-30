@@ -1,6 +1,7 @@
 # IE-43 — Finite-Precision Stability of CG as the Inner Solver in SPIR (Lean 4 Verified)
 
 **Author:** Nima Sahraneshinsamani  
+**DOI:** [10.5281/zenodo.25800898](https://doi.org/10.5281/zenodo.25800898)  
 **Target:** `ajt60gaibb/OpenProblemsInNLA` — **IE-43** (*Conjugate gradients as the inner solver in SPIR*, PR `#511`)  
 **Reference:** Epperly, Meier & Nakatsukasa (2025 revision, `arXiv:2406.03468v3`, 20 Aug 2025), Algorithm 3, §4.4, and (6.2).
 
