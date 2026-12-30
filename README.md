@@ -39,5 +39,5 @@ We give a self-contained **Telescoping-Lyapunov proof** (no Greenbaum–Strakoš
 
 ## Paper (PDF)
 
-- `paper/ie43_spir_cg.pdf` — Self-contained 7-page illustrated paper (complete 5-lemma Telescoping-Lyapunov proof, 2D & 3D real-data figures, acyclic TikZ proof DAG, Lean 4 verification table, and human-readable alpine-bowl exposition).
-- `paper/ie43_spir_cg.tex` & `paper/generate_figures.py` — Full LaTeX source and reproducible figure script (60-digit `mpmath` diagnostic reference).
+- `paper/ie43_spir_cg.pdf` — PDF version of the proof.
+- `paper/ie43_spir_cg.tex` & `paper/generate_figures.py` — LaTeX source and figure script.
