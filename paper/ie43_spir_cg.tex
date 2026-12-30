@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[margin=0.92in]{geometry}
+\usepackage[margin=0.82in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -75,7 +75,7 @@ The operator perturbation $\delta q_0$ cancels identically because $\hat{\alpha}
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.82\textwidth]{figures/fig_concept_bowl.pdf}
+  \includegraphics[width=0.76\textwidth]{figures/fig_concept_bowl.pdf}
   \caption{Schematic of the cancellation mechanism on the level sets of $E(x) = \frac{1}{2}(x-x^*)^\top M (x-x^*)$. Reusing the perturbed product $\hat{q}_j = M\hat{p}_j + \delta q_j$ in both $\hat{\alpha}_j$ and $\hat{r}_{j+1}$ removes $\delta q_j$ from the local orthogonality defect $\xi_j$.}
   \label{fig:concept}
 \end{figure}
@@ -92,7 +92,7 @@ Figure~\ref{fig:conv} confirms this behavior in IEEE-754 \texttt{float64} at $\e
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.62\textwidth]{figures/fig2_3d_alpine_bowl.pdf}
+  \includegraphics[width=0.56\textwidth]{figures/fig2_3d_alpine_bowl.pdf}
   \caption{Three-dimensional view of $E(x) = \frac{1}{2}(x-x^*)^\top M (x-x^*)$ (2D spectral slice, aspect ratio $20$) with an inexact CG trajectory using a shared noisy product $\hat{q}_j$ at each step.}
   \label{fig:bowl}
 \end{figure}
@@ -102,7 +102,7 @@ To isolate the role of reusing $\hat{q}_j$, Figure~\ref{fig:ablation} compares A
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.94\textwidth]{figures/fig4_shared_vs_unshared.pdf}
+  \includegraphics[width=0.88\textwidth]{figures/fig4_shared_vs_unshared.pdf}
   \caption{Ablation at $\kappa_2(A)=10^{10}$, $\eta=0.9$ ($\kappa_2(M)=361$, $m=120$, $n=24$). \textbf{(a)}~Reusing $\hat{q}_j$ keeps $|\xi_j|$ near $10^{-15}$, whereas an independent perturbation $\tilde{q}_j$ pushes $|\xi_j|$ up to $\kappa_2(A)u$. \textbf{(b)}~Corresponding relative residual $\|\hat{r}_j\|_2/\|c\|_2$.}
   \label{fig:ablation}
 \end{figure}
@@ -275,16 +275,17 @@ Figure~\ref{fig:heatmap} summarizes worst-case normalized forward error across $
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig3_phase_heatmap.pdf}
+  \includegraphics[width=0.80\textwidth]{figures/fig3_phase_heatmap.pdf}
   \caption{Empirical stability map across $\kappa_2(M) \in \{9, 40, 80, 160, 260, 361\}$ and $\kappa_2(A) \in [10^4, 10^{14}]$ ($m=80, n=16$, 3 random RHS per cell, 60-digit \texttt{mpmath} reference). \textbf{(a)}~Worst-case forward error normalized by $\kappa_2(A)\,u\,\|c\|_2$, with a dashed line between $\kappa_2(M) \le 40$ ($\eta \approx 0.72$, \texttt{arXiv:2406.03468v3}, line~1815) and $\kappa_2(M) \le 361$ ($\eta = 0.9$). \textbf{(b)}~Cross-sections across $\kappa_2(M)$ compared with the 330-run maximum ($3.04$, dotted line).}
   \label{fig:heatmap}
 \end{figure}
 
 Table~\ref{tab:lean} summarizes the Lean~4 formalization (\texttt{lean-ie43/}, Lean~\texttt{v4.35.0}, \url{https://github.com/snima/ie43-spir-cg}).
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
   \centering
-  \small
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
   \begin{tabular}{@{}lrlc@{}}
     \toprule
     \textbf{File / Check} & \textbf{Lines} & \textbf{Role} & \textbf{Status} \\
