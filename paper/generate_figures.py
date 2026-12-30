@@ -157,7 +157,7 @@ def make_fig1():
     ax = axes[0]
     ax.semilogy(j, res["Phi"] / res["Phi"][0], lw=2.0, color="#1f6f8b", label=r"Actual $\Phi_j / \Phi_0$")
     ax.semilogy(j, bound_Phi / res["Phi"][0], "--", lw=1.5, color="#c0392b",
-                label=r"Lemma E: $(1 - \frac{1}{6K})^j$")
+                label=r"Lemma 2: $(1 - \frac{1}{6K})^j$")
     ax.axhline(scale ** 2, ls=":", lw=1.1, color="#555555", label=r"$(\kappa_2(A)\,u)^2$ floor")
     ax.set_xlabel("CG iteration $j$")
     ax.set_ylabel(r"Normalized Lyapunov $\Phi_j / \Phi_0$")
@@ -173,7 +173,7 @@ def make_fig1():
     ax.axhline(u, ls=":", lw=1.2, color="#444444", label=r"Unit roundoff $u$")
     ax.set_xlabel("CG iteration $j$")
     ax.set_ylabel(r"$|\xi_j| = |\hat r_j^\top \hat p_j - \|\hat r_j\|_2^2|/\|\hat r_j\|_2^2$")
-    ax.set_title(r"(b) Shared $\delta q_j$ cancels out (Lemma B)")
+    ax.set_title(r"(b) Shared $\delta q_j$ cancels out (Lemma 3)")
     ax.set_ylim(1e-18, 1e-4)
     ax.grid(True, alpha=0.25, which="major")
     ax.legend(frameon=False, loc="center right")
