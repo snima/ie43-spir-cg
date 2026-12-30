@@ -13,6 +13,11 @@
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage{hyperref}
 \usepackage{enumitem}
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
 
 \definecolor{navy}{HTML}{1B4965}
 \definecolor{teal}{HTML}{1F6F8B}
@@ -25,7 +30,7 @@
   linkcolor=teal,
   citecolor=teal,
   urlcolor=navy,
-  pdftitle={Finite-Precision Stability of Conjugate Gradients in SPIR (IE-43)},
+  pdftitle={Walking Downhill with a Wobbly Compass: Finite-Precision Stability of CG in SPIR (IE-43)},
   pdfauthor={Nima Sahraneshinsamani}
 }
 
@@ -37,8 +42,8 @@
 \theoremstyle{remark}
 \newtheorem*{remark}{Remark}
 
-\title{\textbf{Finite-Precision Stability of Conjugate Gradients\\
-as the Inner Solver in SPIR}\\[0.35em]
+\title{\textbf{Walking Downhill with a Wobbly Compass:\\
+Finite-Precision Stability of Conjugate Gradients in SPIR}\\[0.35em]
 \large A Lyapunov Proof and Lean~4 Formalization of \textsc{IE-43}}
 \author{Nima Sahraneshinsamani}
 \date{December 30, 2026}
@@ -68,37 +73,40 @@ A short computation at $j = 0$ shows why this pessimism is misplaced. With $\hat
 \end{equation}
 The operator perturbation $\delta q_0$ cancels identically because $\hat{\alpha}_0$ and $\hat{r}_1$ reuse the same computed vector $\hat{q}_0$. In that respect the iteration resembles a desert ant (\emph{Cataglyphis}) stepping across a shallow bowl (Figure~\ref{fig:concept}): even if its stride length is misread by a foggy scale, using the same reading twice preserves perpendicularity between consecutive steps, while the energy $\Phi_j = \hat{r}_j^\top M^{-1}\hat{r}_j$ continues to shrink toward the center $x^* = M^{-1}c$.
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.86\textwidth]{figures/fig_concept_bowl.pdf}
+  \includegraphics[width=0.82\textwidth]{figures/fig_concept_bowl.pdf}
   \caption{Schematic of the cancellation mechanism on the level sets of $E(x) = \frac{1}{2}(x-x^*)^\top M (x-x^*)$. Reusing the perturbed product $\hat{q}_j = M\hat{p}_j + \delta q_j$ in both $\hat{\alpha}_j$ and $\hat{r}_{j+1}$ removes $\delta q_j$ from the local orthogonality defect $\xi_j$.}
   \label{fig:concept}
 \end{figure}
+\FloatBarrier
 
 Figure~\ref{fig:conv} confirms this behavior in IEEE-754 \texttt{float64} at $\eta = 0.9$ ($\kappa_2(M) = 361$, $\kappa_2(A) = 10^{10}$): $\Phi_j = \hat{r}_j^\top M^{-1}\hat{r}_j$ decays past $(\kappa_2(A)u)^2$ without a noise floor, $|\xi_j|$ stays near $10^{-15}$ rather than $\kappa_2(A)u \approx 10^{-6}$, and the normalized forward error stabilizes without drift. Figure~\ref{fig:bowl} shows the corresponding three-dimensional energy surface.
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig1_convergence_lyapunov.pdf}
   \caption{Floating-point CG applying the four factors of $M = \widehat{R}^{-\top} A^\top A \widehat{R}^{-1}$ separately in \texttt{float64} ($m=120$, $n=24$, $\kappa_2(A) = 10^{10}$, $\eta = 0.9$, $\kappa_2(M) = 361$, 60-digit \texttt{mpmath} reference). \textbf{(a)}~$\Phi_j/\Phi_0$ decays below $(1 - 1/(6K))^j$ past $(\kappa_2(A)u)^2$. \textbf{(b)}~Local orthogonality defect $|\xi_j|$ stays near machine precision. \textbf{(c)}~Forward error and residual gap $g_j$ freeze after convergence.}
   \label{fig:conv}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.68\textwidth]{figures/fig2_3d_alpine_bowl.pdf}
+  \includegraphics[width=0.62\textwidth]{figures/fig2_3d_alpine_bowl.pdf}
   \caption{Three-dimensional view of $E(x) = \frac{1}{2}(x-x^*)^\top M (x-x^*)$ (2D spectral slice, aspect ratio $20$) with an inexact CG trajectory using a shared noisy product $\hat{q}_j$ at each step.}
   \label{fig:bowl}
 \end{figure}
+\FloatBarrier
 
 To isolate the role of reusing $\hat{q}_j$, Figure~\ref{fig:ablation} compares Algorithm~3 with a variant that substitutes an independently perturbed product $\tilde{q}_j = \hat{q}_j + \Delta q_j$ ($\|\Delta q_j\|_2 \in \{1, 10\}\kappa_2(A)u\|\hat{p}_j\|_2$) in the step-size denominator $\hat{\alpha}_j$. Without exact reuse, $|\xi_j|$ immediately jumps from machine precision to the $\kappa_2(A)u$ scale.
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig4_shared_vs_unshared.pdf}
+  \includegraphics[width=0.94\textwidth]{figures/fig4_shared_vs_unshared.pdf}
   \caption{Ablation at $\kappa_2(A)=10^{10}$, $\eta=0.9$ ($\kappa_2(M)=361$, $m=120$, $n=24$). \textbf{(a)}~Reusing $\hat{q}_j$ keeps $|\xi_j|$ near $10^{-15}$, whereas an independent perturbation $\tilde{q}_j$ pushes $|\xi_j|$ up to $\kappa_2(A)u$. \textbf{(b)}~Corresponding relative residual $\|\hat{r}_j\|_2/\|c\|_2$.}
   \label{fig:ablation}
 \end{figure}
+\FloatBarrier
 
 \section{Floating-Point Model and Main Results}
 
