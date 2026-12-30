@@ -56,9 +56,7 @@ Finite-Precision Stability of Conjugate Gradients in SPIR}\\[0.4em]
 \maketitle
 
 \begin{abstract}
-We resolve open problem \textbf{IE-43} from \emph{Open Problems in Numerical Linear Algebra} (PR~\#511), posed by Epperly, Meier, and Nakatsukasa (\texttt{arXiv:2406.03468v3}, Algorithm~3, \S4.4, and~(6.2)): does ordinary floating-point Hestenes--Stiefel conjugate gradients (CG) from zero, applying the four factors of $M = \widehat{R}^{-\top} A^\top A \widehat{R}^{-1}$ separately at every step, achieve forward accuracy $\|\hat{x}_{k_*} - M^{-1} c\|_2 \lesssim \kappa_2(A)\,u\,\|c\|_2$ within $O(\log(1/u))$ iterations?
-
-We give a self-contained, five-lemma \textbf{Telescoping-Lyapunov proof} with explicit constants---requiring neither Greenbaum--Strako\v{s} backward-stability theory nor the Lanczos framework of \texttt{[MMS18]}. The proof covers the entire sketching distortion range $\eta \le 0.9$ via $\mu = 1/4$, $L = 105$, and $K = L/\mu = 420$ (resolving a passing remark in \texttt{arXiv:2406.03468v3}, line~1815, that quotes $\mathrm{cond}(M) \le 40$ for $\eta \le 0.9$ while $((1+0.9)/(1-0.9))^2 = 361$). Under the Theorem~8.2 hypothesis $n \ge \log(1/(\kappa_2(A)u))$, the $k_* u$ term is absorbed into the polynomial dimension factor, closing~(6.2) with only a $\log^1$ factor rather than $\log^4$. All core results are \textbf{formally verified in Lean~4} (\texttt{leanprover/lean4:v4.35.0}, 3{,}641 lines, zero \texttt{sorry}, standard axioms only), cross-checked with exact rational/SymPy certification, and tested adversarially at $\eta = 0.9$ ($\kappa_2(M) = 361$).
+We prove forward stability of ordinary floating-point Hestenes--Stiefel conjugate gradients (CG) from zero as the inner solver in Sketch-and-Precondition with Iterative Refinement (SPIR), resolving problem \textbf{IE-43} from \emph{Open Problems in Numerical Linear Algebra} (\texttt{arXiv:2406.03468v3}, Algorithm~3, \S4.4, and~(6.2)). Using a five-lemma Lyapunov argument with explicit constants, we show that when the four factors of $M = \widehat{R}^{-\top} A^\top A \widehat{R}^{-1}$ are applied separately in floating point, CG achieves $\|\hat{x}_{k_*} - M^{-1} c\|_2 \lesssim \kappa_2(A)\,u\,\|c\|_2$ within $O(\log(1/u))$ iterations across the full sketching distortion range $\eta \le 0.9$ ($\mu = 1/4$, $L = 105$, $K = L/\mu = 420$). The argument requires neither Greenbaum--Strako\v{s} backward-stability theory nor the Lanczos framework of \texttt{[MMS18]}, and reduces the logarithmic dependence from $\log^4$ to $\log^1$. Under the Theorem~8.2 hypothesis $n \ge \log(1/(\kappa_2(A)u))$, the $k_* u$ term is absorbed into the polynomial dimension factor. All main theorems are formally verified in Lean~4 (\texttt{leanprover/lean4:v4.35.0}, zero \texttt{sorry}, standard axioms only).
 \end{abstract}
 
 \begin{quote}
@@ -74,9 +72,9 @@ In \textbf{SPIR} (Sketch-and-Precondition with Iterative Refinement), we must re
 \end{equation}
 using ordinary floating-point Conjugate Gradients (the linear-algebra kind, though computer graphics is also haunted by roundoff) started from $\hat{x}_0 = 0$. Even when $A \in \mathbb{R}^{m\times n}$ is severely ill-conditioned ($\kappa_2(A) \gg 1$), the sketch preconditioner $\widehat{R}$ obtained from Householder QR of $SA$ (with distortion $\eta \le 0.9$ on $\operatorname{range}(A)$) keeps $M$ tame: $\mu = \lambda_{\min}(M) \ge 1/4$, $L = \lambda_{\max}(M) \le 105$, and $K = L/\mu \le 420$ (ten times the Ultimate Answer, purely by rounding $\mu$ and $L$ cleanly).\footnote{In \texttt{arXiv:2406.03468v3} (\texttt{contentv2.tex}, line~1815), a passing remark claims $\mathrm{cond}(M) \le 40$ for $\eta \le 0.9$, whereas $((1+0.9)/(1-0.9))^2 = 361$ ($\mathrm{cond}(M) \le 40$ requires $\eta \le 0.72$). Arithmetic wins over optimism; padding to $K = 420$ covers the entire $\eta \le 0.9$ regime with room to spare.}
 
-The \textbf{obvious fear} is catastrophic drift. Because the four factors $\widehat{R}^{-\top}, A^\top, A, \widehat{R}^{-1}$ are applied separately in floating point, every matrix--vector product incurs an error $\delta q_j$ of norm $\varepsilon \|\hat{p}_j\|_2$ with $\varepsilon = c_{\mathrm{app}}(m,n)\,\kappa_2(A)\,u$. Naive shadowing bounds (such as the prefix bound we used in \textsc{IE-20}) amplify perturbations by $(2L)^k$, which explodes over $k = O(\log(1/u))$ iterations.
+The central difficulty is error accumulation. Applying $\widehat{R}^{-\top}, A^\top, A, \widehat{R}^{-1}$ separately in floating point introduces a per-step operator perturbation $\delta q_j$ satisfying $\|\delta q_j\|_2 \le \varepsilon\|\hat{p}_j\|_2$ with $\varepsilon = c_{\mathrm{app}}(m,n)\,\kappa_2(A)\,u$. Direct prefix-shadowing bounds amplify such perturbations exponentially in the iteration count, which fails over $k = O(\log(1/u))$ steps.
 
-Yet floating-point CG behaves remarkably calmly. Figure~\ref{fig:conv} shows a live double-precision run at $\eta = 0.9$ ($\kappa_2(M) = 361$, $\kappa_2(A) = 10^{10}$): the Lyapunov functional $\Phi_j = \hat{r}_j^\top M^{-1}\hat{r}_j$ plunges past $(\kappa_2(A)u)^2$ with \emph{no noise floor}, the local orthogonality defect $\xi_j$ sits near machine precision ($10^{-15}$) completely blind to $\kappa_2(A)u \approx 10^{-6}$, and the normalized forward error freezes flat with zero drift.
+Figure~\ref{fig:conv} shows a representative IEEE-754 \texttt{float64} run at $\eta = 0.9$ ($\kappa_2(M) = 361$, $\kappa_2(A) = 10^{10}$): the functional $\Phi_j = \hat{r}_j^\top M^{-1}\hat{r}_j$ decays past $(\kappa_2(A)u)^2$ without stalling, the local orthogonality defect $\xi_j$ remains near machine precision ($10^{-15}$) despite $\kappa_2(A)u \approx 10^{-6}$, and the normalized forward error stabilizes cleanly.
 
 \begin{figure}[t]
   \centering
@@ -158,8 +156,8 @@ Under the \S6 hypotheses of \texttt{arXiv:2406.03468v3} ($\|A\|_2 = \|b\|_2 = 1$
 within $k_* = O(\log(1/(\kappa_2(A)u))) \le O(\log(1/u))$ iterations.
 \end{corollary}
 
-\begin{remark}[Honest fine print on the $\log(1/u)$ term]
-No logs are swept under the rug. Because $k_* = \Theta(\log(1/(\kappa u)))$, the iterate-update rounding term $k_* u$ in~\eqref{eq:main-bound} equals $O(u \log(1/u))$. Under Theorem~8.2's hypothesis $n \ge \log(1/(\kappa u))$, $k_* \lesssim n$ is absorbed into the polynomial dimension factor $c(m,n)$ even when $\kappa = 1$. If instead $(m, n)$ are held fixed with $\kappa = O(1)$ and $u \to 0$, the exact bound carries an explicit single logarithm: $O(\kappa u + u \log(1/u))$.
+\begin{remark}
+Because $k_* = \Theta(\log(1/(\kappa u)))$, the iterate-update rounding term $k_* u$ in~\eqref{eq:main-bound} is $O(u \log(1/u))$. Under Theorem~8.2's hypothesis $n \ge \log(1/(\kappa u))$, $k_* \lesssim n$ is absorbed into the polynomial dimension factor $c(m,n)$ even when $\kappa = 1$. If $(m, n)$ are held fixed with $\kappa = O(1)$ and $u \to 0$, the bound carries an explicit single logarithm: $O(\kappa u + u \log(1/u))$.
 \end{remark}
 
 \section{The Five-Lemma Acyclic Proof}
@@ -204,7 +202,7 @@ The base case $j = 0$ is immediate since $\hat{r}_0 = \hat{p}_0 = c$ gives $\xi_
     \draw[arr] (E) to[out=-18,in=0] (CL.east);
     \draw[arr] (D) |- (CL.west);
   \end{tikzpicture}
-  \caption{Strictly acyclic dependency graph of the inductive step $j \to j+1$. There are no circular bounds.}
+  \caption{Dependency graph of the inductive step $j \to j+1$.}
   \label{fig:dag}
 \end{figure}
 
@@ -293,13 +291,6 @@ Table~\ref{tab:lean} summarizes the complete machine-checked verification packag
   \caption{Lean~4 formal verification inventory. Only standard axioms (\texttt{Classical.choice}, \texttt{Quot.sound}, \texttt{propext}) are used.}
   \label{tab:lean}
 \end{table}
-
-\section{Quick Reconstruction Check}
-
-Suppose a colleague modifies Algorithm~3 to compute the step-size denominator using a \emph{fresh} noisy matvec $\tilde{q}_j = M\hat{p}_j + \widetilde{\delta q}_j$ ($\widetilde{\delta q}_j \ne \delta q_j$), while still updating $\hat{r}_{j+1} = \mathrm{fl}(\hat{r}_j - \hat{\alpha}_j \hat{q}_j)$ with the old $\hat{q}_j$. \textbf{Predict before checking:} which lemma breaks first, and does the new defect depend on $\kappa_2(A)$?
-
-\smallskip
-\noindent\emph{Answer:} \textbf{Lemma~\ref{lem:B}} breaks immediately. Without exact reuse of $\hat{q}_j$, the terms $\delta q_j$ and $\widetilde{\delta q}_j$ fail to cancel in $\hat{r}_{j+1}^\top \hat{p}_j$, injecting an $O(\varepsilon/\mu) = O(\kappa_2(A)\,u)$ perturbation into $\xi_{j+1}$ at every step.
 
 \begin{thebibliography}{9}
 \bibitem{EMN25}
