@@ -6,6 +6,7 @@ Authors: Nima Sahraneshinsamani
 import Mathlib.Data.Matrix.Basic
 import Mathlib.Analysis.SpecialFunctions.Sqrt
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.Tactic
 
 /-!
@@ -14,6 +15,9 @@ import Mathlib.Tactic
 Trusted statement file (Mathlib-only imports).
 Formalizes Theorem 1 (Abstract Inexact-Apply CG Stability) and Corollary 1
 (IE-43 / SPIR preconditioned normal equations with distortion η ≤ 0.9).
+The last section states the operation-level target `Spir.cg_inner_solver`. There the QR loop,
+both triangular solves, all products and the CG recurrence are written out with one relative
+error per operation, and no accuracy of the QR factor or of a solve is assumed.
 -/
 
 namespace IE43
@@ -137,5 +141,190 @@ theorem ie43_spir_cg_corollary
   sorry
 
 end Targets
+
+/-! ## Operation-level statement
+
+Every rounded operation returns the exact result times `1 + δ` with `|δ| ≤ u`. The errors are
+arbitrary and may differ between operations. Overflow and underflow are outside the model. -/
+namespace Spir
+open Matrix
+
+abbrev Rect (m n : ℕ) := Matrix (Fin m) (Fin n) ℝ
+
+/-- Errors in a left-to-right dot product: `e` for products, `f` for sums. The first sum is exact. -/
+structure DotNoise (u : ℝ) where
+  e : ℕ → ℝ
+  f : ℕ → ℝ
+  first : f 0 = 0
+  prod : ∀ j, |e j| ≤ u
+  sum : ∀ j, |f j| ≤ u
+
+def accumulate (a e f : ℕ → ℝ) : ℕ → ℝ
+  | 0 => 0
+  | k + 1 => (accumulate a e f k + a k * (1 + e k)) * (1 + f k)
+
+noncomputable def roundedDot {n : ℕ} {u : ℝ} (D : DotNoise u) (x y : Vec n) : ℝ :=
+  accumulate (fun i => if h : i < n then x ⟨i, h⟩ * y ⟨i, h⟩ else 0) D.e D.f n
+
+noncomputable def roundedMatVec {m n : ℕ} {u : ℝ} (A : Rect m n) (x : Vec n)
+    (D : Fin m → DotNoise u) : Vec m := fun i => roundedDot (D i) (A i) x
+
+/-- Errors in a componentwise multiply-add. -/
+structure PairNoise (n : ℕ) (u : ℝ) where
+  e : Vec n
+  f : Vec n
+  prod : ∀ i, |e i| ≤ u
+  sum : ∀ i, |f i| ≤ u
+
+/-- Rounded `x + a p`, with separate product and sum. -/
+def roundedAxpy {n : ℕ} {u : ℝ} (N : PairNoise n u) (x : Vec n) (a : ℝ) (p : Vec n) : Vec n :=
+  fun i => (x i + a * p i * (1 + N.e i)) * (1 + N.f i)
+
+/-- Substitution for one unknown `x i`: from the running value `t`, subtract the products
+`a j * x j` one at a time, then divide by the pivot. Any visit order is allowed. -/
+inductive SolveRow {n : ℕ} (a x : Vec n) (i : Fin n) (u : ℝ) : Finset (Fin n) → ℝ → Prop
+  | divide (t δ : ℝ) (hd : |δ| ≤ u) (hx : x i = t / a i * (1 + δ)) : SolveRow a x i u {i} t
+  | subtract {s : Finset (Fin n)} (j : Fin n) (hj : j ∉ s) (t δ η : ℝ)
+      (hd : |δ| ≤ u) (he : |η| ≤ u)
+      (rest : SolveRow a x i u s ((t - a j * x j * (1 + δ)) * (1 + η))) :
+      SolveRow a x i u (insert j s) t
+
+/-- `x` is a computed solution of `T x = p` by substitution. -/
+def RoundedSolve {n : ℕ} (T : Mat n) (p x : Vec n) (u : ℝ) : Prop :=
+  ∀ i, SolveRow (T i) x i u Finset.univ (p i)
+
+/-- Step `j` of unblocked Householder QR, `C` to `C'`. The active part `x` of column `j` is
+its part from row `j` down. It is replaced by `ρ e_j`, where `ρ` is the rounded norm of `x` with
+the sign opposite to `x_j`. The vector `v` is the rounded `x - ρ e_j`. Each later column `X`
+becomes the rounded `X - a v` with `a = 2 (vᵀX) / (vᵀv)`. Earlier columns are kept.
+A column with zero active part is skipped. -/
+def HouseholderStep {d n : ℕ} (hd : n ≤ d) (u : ℝ) (j : Fin n) (C C' : Rect d n) : Prop :=
+  let piv : Fin d := Fin.castLE hd j
+  let x : Vec d := fun i => if i < piv then 0 else C i j
+  (x = 0 ∧ C' = C) ∨
+  (x ≠ 0 ∧ ∃ (D : DotNoise u) (δ : ℝ) (v : Vec d), |δ| ≤ u ∧
+    let ρ := (if 0 ≤ x piv then -1 else 1) * (Real.sqrt (roundedDot D x x) * (1 + δ))
+    (∀ i, |v i - (x i - if i = piv then ρ else 0)| ≤ u * |x i - if i = piv then ρ else 0|) ∧
+    (∀ i, C' i j = if i < piv then C i j else if i = piv then ρ else 0) ∧
+    (∀ k < j, ∀ i, C' i k = C i k) ∧
+    ∀ k, j < k → ∃ (E F : DotNoise u) (η : ℝ) (N : PairNoise d u), |η| ≤ u ∧
+      (fun i => C' i k) = roundedAxpy N (fun i => C i k)
+        (-(2 * roundedDot E v (fun i => C i k) / roundedDot F v v * (1 + η))) v)
+
+/-- `R` is the leading `n × n` block after the `n` Householder steps applied to `B`. -/
+def HouseholderQR {d n : ℕ} (hd : n ≤ d) (u : ℝ) (B : Rect d n) (R : Mat n) : Prop :=
+  ∃ C : ℕ → Rect d n, C 0 = B ∧
+    (∀ j : Fin n, HouseholderStep hd u j (C j) (C (j + 1))) ∧
+    ∀ i k, R i k = C n (Fin.castLE hd i) k
+
+/-- The four factors applied in order: solve with `R`, multiply by `A`, multiply by `Aᵀ`,
+solve with `Rᵀ`. The errors may depend on the step and on the vector. -/
+def FourFactorApply {m n : ℕ} (A : Rect m n) (R : Mat n) (u : ℝ) (op : ℕ → Vec n → Vec n) :
+    Prop :=
+  ∀ i p, ∃ (x : Vec n) (D : Fin m → DotNoise u) (E : Fin n → DotNoise u),
+    RoundedSolve R p x u ∧
+    RoundedSolve Rᵀ (roundedMatVec Aᵀ (roundedMatVec A x D) E) (op i p) u
+
+/-- Errors in the dots, divisions and vector updates of CG. -/
+structure CGNoise (n : ℕ) (u : ℝ) where
+  rho : ℕ → Vec n → DotNoise u
+  sigma : ℕ → Vec n → Vec n → DotNoise u
+  divA : ℕ → ℝ → ℝ → ℝ
+  divB : ℕ → ℝ → ℝ → ℝ
+  axpy : Fin 3 → ℕ → Vec n → ℝ → Vec n → PairNoise n u
+  boundA : ∀ i x y, |divA i x y| ≤ u
+  boundB : ∀ i x y, |divB i x y| ≤ u
+
+structure CGState (n : ℕ) where
+  x : Vec n
+  r : Vec n
+  p : Vec n
+
+section CG
+variable {n : ℕ} {u : ℝ} (L : CGNoise n u) (op : ℕ → Vec n → Vec n)
+
+noncomputable def rr (i : ℕ) (r : Vec n) : ℝ := roundedDot (L.rho i r) r r
+noncomputable def pq (i : ℕ) (p : Vec n) : ℝ := roundedDot (L.sigma i p (op i p)) p (op i p)
+
+/-- One step of ordinary Hestenes–Stiefel CG. -/
+noncomputable def cgStep (i : ℕ) (s : CGState n) : CGState n :=
+  let a := rr L i s.r / pq L op i s.p * (1 + L.divA i (rr L i s.r) (pq L op i s.p))
+  let x := roundedAxpy (L.axpy 0 i s.x a s.p) s.x a s.p
+  let r := roundedAxpy (L.axpy 1 i s.r (-a) (op i s.p)) s.r (-a) (op i s.p)
+  let b := rr L (i + 1) r / rr L i s.r * (1 + L.divB i (rr L (i + 1) r) (rr L i s.r))
+  ⟨x, r, roundedAxpy (L.axpy 2 i r b s.p) r b s.p⟩
+
+/-- CG from zero. -/
+noncomputable def cg (c : Vec n) : ℕ → CGState n
+  | 0 => ⟨0, c, c⟩
+  | i + 1 => cgStep L op i (cg c i)
+end CG
+
+/-- Polynomial factors in the dimensions. -/
+def dimApply (m n : ℕ) : ℝ := 31284 * (n : ℝ) ^ 2 + 264 * m * n
+def dimNoise (m n : ℕ) : ℝ := dimApply m n + 60000 * (n : ℝ)
+def dimSmall (m n : ℕ) (b : ℝ) : ℝ := 50000000 * dimNoise m n + 2 * m + 500 * (b + 600 * (n : ℝ) ^ 5)
+def dimError (m n : ℕ) : ℝ :=
+  8 * (251 * dimNoise m n + 65000 * 200000 * (n : ℝ)) +
+    2 * 10 ^ 23 * ((30 * n + 1 : ℕ) : ℝ) ^ 5 * dimNoise m n + 4
+
+/-- The step limit. It depends only on the dimensions, `κ` and `u`. -/
+noncomputable def stepLimit (m n : ℕ) (κ u : ℝ) : ℕ :=
+  let N := Nat.ceil (1400 * Real.log (21 / (dimApply m n * (κ * u) + 30000 * (2 * (n : ℝ) * u))))
+  if N ≤ 200000 * n then N else min (30 * n) (Nat.ceil (5040 * Real.log (21 / u)))
+
+/-- **CG as the inner solver in SPIR (IE-43).** Let `s` and `s / κ` bound the singular values of
+`A` from above and below, let the sketch `S` have distortion at most `0.9` on the range of `A` and
+at most `n ^ 3` rows, and let the stored sketch `B` satisfy `‖B x - S A x‖ ≤ b u s ‖x‖`. Compute
+`R` from `B` by Householder QR. If `κ u` is at most the inverse of a polynomial in the
+dimensions, then CG from zero with the four factors applied separately, stopped at the first zero
+residual or at `stepLimit`, has nonzero denominators, takes at most `⌈5040 log (21 / u)⌉` steps
+and has forward error at most a polynomial in the dimensions times `κ u ‖c‖`. -/
+theorem cg_inner_solver {m n d : ℕ} (hn : 0 < n) (hm : n ≤ m) (hd : n ≤ d) (height : d ≤ n ^ 3)
+    {u s κ b : ℝ} (hu : 0 < u) (hs : 0 < s) (hκ : 1 ≤ κ) (hb : 0 ≤ b)
+    (A : Rect m n) (S : Rect d m) (B : Rect d n) (R : Mat n)
+    (upper : ∀ x, norm (A *ᵥ x) ≤ s * norm x)
+    (lower : ∀ x, s * norm x ≤ κ * norm (A *ᵥ x))
+    (distortion : ∀ x, (1 - 9 / 10) * norm (A *ᵥ x) ≤ norm (S *ᵥ A *ᵥ x) ∧
+      norm (S *ᵥ A *ᵥ x) ≤ (1 + 9 / 10) * norm (A *ᵥ x))
+    (sketch : ∀ x, norm (sub (B *ᵥ x) (S *ᵥ A *ᵥ x)) ≤ b * u * s * norm x)
+    (qr : HouseholderQR hd u B R)
+    (small : dimSmall m n b * (κ * u) ≤ 1)
+    (op : ℕ → Vec n → Vec n) (apply : FourFactorApply A R u op) (L : CGNoise n u)
+    (c c' : Vec n) (input : ∀ i, |c' i - c i| ≤ u * |c i|) :
+    let M := (R⁻¹)ᵀ * Aᵀ * A * R⁻¹
+    IsUnit R.det ∧ IsUnit M.det ∧ ∃ k,
+      k ≤ stepLimit m n κ u ∧
+      (k = stepLimit m n κ u ∨ (cg L op c' k).r = 0) ∧
+      (∀ i < k, (cg L op c' i).r ≠ 0) ∧
+      stepLimit m n κ u ≤ Nat.ceil (5040 * Real.log (21 / u)) ∧
+      (∀ i < k, pq L op i (cg L op c' i).p ≠ 0 ∧ rr L i (cg L op c' i).r ≠ 0) ∧
+      norm (sub (cg L op c' k).x (M⁻¹ *ᵥ c)) ≤ dimError m n * (κ * u) * norm c := by
+  sorry
+
+/-- The sketch `diag(1/8, 15/8, 1, …, 1)`. With `A = I` it has distortion `7/8`, and without
+rounding the preconditioned matrix has condition number `225`. -/
+noncomputable def exampleSketch : Mat 64 :=
+  diagonal fun i => if i.val = 0 then 1 / 8 else if i.val = 1 then 15 / 8 else 1
+
+/-- **The case `A = I₆₄`, `S = diag(1/8, 15/8, 1, …, 1)` in binary64 (`u = 2⁻⁵³`).**
+There is no smallness condition left. `B` is any stored sketch within `10⁶ u` of `S`, and `R` is
+any factor computed from it by Householder QR. -/
+theorem diagonal_example {b : ℝ} (hb : 0 ≤ b) (hb' : b ≤ 10 ^ 6) (B R : Mat 64)
+    (sketch : ∀ x, norm (sub (B *ᵥ x) (exampleSketch *ᵥ x)) ≤ b * (1 / 2 ^ 53) * norm x)
+    (qr : HouseholderQR le_rfl (1 / 2 ^ 53) B R)
+    (op : ℕ → Vec 64 → Vec 64) (apply : FourFactorApply (1 : Rect 64 64) R (1 / 2 ^ 53) op)
+    (L : CGNoise 64 (1 / 2 ^ 53))
+    (c c' : Vec 64) (input : ∀ i, |c' i - c i| ≤ 1 / 2 ^ 53 * |c i|) :
+    let M := (R⁻¹)ᵀ * R⁻¹
+    IsUnit R.det ∧ IsUnit M.det ∧ ∃ k,
+      k ≤ 44000 ∧
+      (k = stepLimit 64 64 1 (1 / 2 ^ 53) ∨ (cg L op c' k).r = 0) ∧
+      (∀ i < k, (cg L op c' i).r ≠ 0) ∧
+      (∀ i < k, pq L op i (cg L op c' i).p ≠ 0 ∧ rr L i (cg L op c' i).r ≠ 0) ∧
+      norm (sub (cg L op c' k).x (M⁻¹ *ᵥ c)) ≤ 1 / 30000 * norm c := by
+  sorry
+
+end Spir
 
 end IE43

@@ -15,3 +15,20 @@
 | Exact $\delta_\alpha, \delta_\beta$, Lemmas E/B/C/Gap | `Proof/StepIdentities.lean` | `lemmaE_identity`, `lemmaB_dot_r_next_p`, `lemmaB_xi_next`, `lemmaC_j0_identity`, `lemmaC_gen_identity`, `gap_step_identity` |
 | Acyclic Induction (A $\to$ E $\to$ B $\to$ C $\to$ D $\to$ Gap) | `Proof/Induction.lean` | `StepInv`, `lemmaA_bounds`, `deltaBeta_bounds`, `lemmaE_contraction`, `lemmaB_xi_bound`, `lemmaC_psi_bound`, `lemmaD_pM_bound`, `x_norm_bootstrap`, `gap_step_bound`, `stepInv_all` |
 | Theorem 1 & Corollary 1 Assembly | `Proof/Main.lean` | `ie43_abstract_cg_stability_proved`, `ie43_spir_cg_corollary_proved` |
+
+## Operation-level theorem
+
+This part has no separate paper proof yet. The table lists the files in reading order.
+
+| Step | Lean 4 File |
+|---|---|
+| Statement: rounded dots, products, substitution, Householder loop, CG, step limit | `Challenge.lean` (`IE43.Spir`) |
+| Rounded dot products and vector updates | `Proof/RoundedDot.lean` |
+| Householder step: vector length, pivot column, later columns | `Proof/Reflector.lean`, `Proof/PivotArithmetic.lean`, `Proof/ColumnArithmetic.lean` |
+| Accumulated QR error and backward error of substitution | `Proof/Householder.lean`, `Proof/RowArithmetic.lean` |
+| Spectrum of $M$ in $[1/4,105]$ from distortion $0.9$ and the QR error | `Proof/CatalogData.lean`, `Proof/Geometry.lean` |
+| Error of the four factors applied separately | `Proof/Kernels.lean`, `Proof/FourFactor.lean` |
+| CG with at most $200000n$ steps: energy decrease, drift, residual gap | `Proof/Budget*.lean` |
+| CG stopped at $\min(30n,\lceil5040\log(21/u)\rceil)$: perturbed Lanczos matrix and a short polynomial filter | `Proof/Normalized.lean`, `Proof/Commutator.lean`, `Proof/Tridiagonal.lean`, `Proof/Coordinates.lean`, `Proof/Transfer.lean`, `Proof/ShortFilter.lean`, `Proof/CutoffBound.lean` |
+| First stop and the combined theorem | `Proof/Algorithm.lean`, `Proof/BudgetUniform.lean`, `Proof/Catalog.lean` |
+| Link from `Catalog.ie43_price` to the statement in `Challenge.lean`, the 64 x 64 example, and existence of the QR loop and the solves | `Proof/Bridge.lean` |

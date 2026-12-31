@@ -6,8 +6,7 @@ Checks:
 2. Zero forbidden keywords (`sorry`, `admit`, `axiom`, `unsafe`, `partial def`, `implemented_by`, `@[extern`)
    anywhere in `Solution.lean` or `Proof/*.lean`.
 3. Exact theorem signature match between `Challenge.lean` and `Solution.lean`.
-4. `#print axioms` on `IE43.Solution.ie43_abstract_cg_stability` and `IE43.Solution.ie43_spir_cg_corollary`
-   uses ONLY standard axioms `{propext, Classical.choice, Quot.sound}`.
+4. `#print axioms` on every target in `TARGETS` uses ONLY standard axioms `{propext, Classical.choice, Quot.sound}`.
 """
 import pathlib
 import re
@@ -16,6 +15,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FORBIDDEN = ["sorry", "admit", "axiom ", "unsafe ", "partial def", "implemented_by", "@[extern"]
+TARGETS = ["ie43_abstract_cg_stability", "ie43_spir_cg_corollary", "Spir.cg_inner_solver", "Spir.diagonal_example"]
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
@@ -45,10 +45,8 @@ def check_axioms_and_types():
     check_file.write_text(
         "import Challenge\n"
         "import Solution\n"
-        "example : @IE43.ie43_abstract_cg_stability = @IE43.Solution.ie43_abstract_cg_stability := rfl\n"
-        "example : @IE43.ie43_spir_cg_corollary = @IE43.Solution.ie43_spir_cg_corollary := rfl\n"
-        "#print axioms IE43.Solution.ie43_abstract_cg_stability\n"
-        "#print axioms IE43.Solution.ie43_spir_cg_corollary\n"
+        + "".join(f"example : @IE43.{t} = @IE43.Solution.{t} := rfl\n" for t in TARGETS)
+        + "".join(f"#print axioms IE43.Solution.{t}\n" for t in TARGETS)
     )
     try:
         res = subprocess.run(
@@ -65,7 +63,7 @@ def check_axioms_and_types():
     out = res.stdout + res.stderr
     assert "uses 'sorry'" not in out, f"Unexpected sorry in Solution:\n{out}"
     axiom_lines = [l for l in out.splitlines() if "depends on axioms:" in l]
-    assert len(axiom_lines) == 2, f"Expected 2 #print axioms lines, got:\n{out}"
+    assert len(axiom_lines) == len(TARGETS), f"Expected {len(TARGETS)} #print axioms lines, got:\n{out}"
     for line in axiom_lines:
         m = re.search(r"\[(.*?)\]", line)
         assert m, f"Could not parse axioms in line: {line}"
