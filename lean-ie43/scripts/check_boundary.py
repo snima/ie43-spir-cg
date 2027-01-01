@@ -15,7 +15,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FORBIDDEN = ["sorry", "admit", "axiom ", "unsafe ", "partial def", "implemented_by", "@[extern"]
-TARGETS = ["ie43_abstract_cg_stability", "ie43_spir_cg_corollary", "Spir.cg_inner_solver", "Spir.diagonal_example"]
+TARGETS = ["ie43_abstract_cg_stability", "ie43_spir_cg_corollary", "Spir.cg_inner_solver", "Spir.cg_inner_solver_stable", "Spir.diagonal_example"]
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 

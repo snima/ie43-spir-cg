@@ -1,6 +1,6 @@
 name = "IE43"
 version = "0.1.0"
-defaultTargets = ["Challenge", "Solution"]
+defaultTargets = ["Challenge", "Solution", "Proof.Realizable"]
 
 [[require]]
 name = "mathlib"

@@ -325,6 +325,94 @@ theorem diagonal_example {b : ℝ} (hb : 0 ≤ b) (hb' : b ≤ 10 ^ 6) (B R : Ma
       norm (sub (cg L op c' k).x (M⁻¹ *ᵥ c)) ≤ 1 / 30000 * norm c := by
   sorry
 
+/-! ## Statement from standard error bounds
+
+This form does not fix an implementation. It uses only the kind of bounds that hold for
+backward stable QR, backward stable triangular solves and stable products. Blocked algorithms,
+fused multiply-add and other summation orders are allowed when they satisfy these bounds.
+The numbers `a`, `b`, `g`, `q` stand for the dimension factors of the kernels. -/
+
+/-- `R` is a backward stable QR factor of `B`: some `Q` with orthonormal columns has
+`‖Q R x - B x‖ ≤ q u s ‖x‖`. -/
+def StableQR {d n : ℕ} (B : Rect d n) (R : Mat n) (q u s : ℝ) : Prop :=
+  ∃ Q : Rect d n, Qᵀ * Q = 1 ∧ ∀ x, norm (sub (Q *ᵥ R *ᵥ x) (B *ᵥ x)) ≤ q * u * s * norm x
+
+/-- `x` solves a system whose matrix differs from `T` by at most `a u s` in norm. -/
+def StableSolve {n : ℕ} (T : Mat n) (p x : Vec n) (a u s : ℝ) : Prop :=
+  ∃ E : Mat n, (T + E) *ᵥ x = p ∧ ∀ z, norm (E *ᵥ z) ≤ a * u * s * norm z
+
+/-- The four factors applied in order, each with its standard error bound. -/
+def StableApply {m n : ℕ} (A : Rect m n) (R : Mat n) (a u s : ℝ)
+    (op : ℕ → Vec n → Vec n) : Prop :=
+  ∀ i p, ∃ (x : Vec n) (y : Vec m) (z : Vec n),
+    StableSolve R p x a u s ∧
+    norm (sub y (A *ᵥ x)) ≤ a * u * s * norm x ∧
+    norm (sub z (Aᵀ *ᵥ y)) ≤ a * u * s * norm y ∧
+    StableSolve Rᵀ z (op i p) a u s
+
+/-- Computed dots, quotients and updates `x + α p` in CG, with their standard error bounds. -/
+structure StableCG (n : ℕ) (g u : ℝ) where
+  dot : Fin 2 → ℕ → Vec n → Vec n → ℝ
+  quot : Fin 2 → ℕ → ℝ → ℝ → ℝ
+  update : Fin 3 → ℕ → Vec n → ℝ → Vec n → Vec n
+  dot_bound : ∀ k i x y, |dot k i x y - IE43.dot x y| ≤ g * u * norm x * norm y
+  quot_bound : ∀ k i x y, |quot k i x y - x / y| ≤ u * |x / y|
+  update_bound : ∀ k i x α p,
+    norm (sub (update k i x α p) (add x (smul α p))) ≤ 3 * u * (norm x + |α| * norm p)
+
+/-- One step of ordinary CG with the computed kernels. -/
+def stableStep {n : ℕ} {g u : ℝ} (F : StableCG n g u) (op : ℕ → Vec n → Vec n) (i : ℕ)
+    (s : CGState n) : CGState n :=
+  let w := op i s.p
+  let α := F.quot 0 i (F.dot 0 i s.r s.r) (F.dot 1 i s.p w)
+  let r := F.update 1 i s.r (-α) w
+  let β := F.quot 1 i (F.dot 0 (i + 1) r r) (F.dot 0 i s.r s.r)
+  ⟨F.update 0 i s.x α s.p, r, F.update 2 i r β s.p⟩
+
+/-- CG from zero with the computed kernels. -/
+def stableCG {n : ℕ} {g u : ℝ} (F : StableCG n g u) (op : ℕ → Vec n → Vec n) (c : Vec n) :
+    ℕ → CGState n
+  | 0 => ⟨0, c, c⟩
+  | i + 1 => stableStep F op i (stableCG F op c i)
+
+/-- Error factor of the solves, products and dots. -/
+def kernelFactor (a g : ℝ) : ℝ := 15774 * a + 30000 * g
+def stableSmall (a b g q : ℝ) : ℝ := 50000000 * kernelFactor a g + 500 * (b + q)
+def stableError (n : ℕ) (a g : ℝ) : ℝ :=
+  8 * (251 * kernelFactor a g + 65000 * 200000 * (n : ℝ)) +
+    2 * 10 ^ 23 * ((30 * n + 1 : ℕ) : ℝ) ^ 5 * kernelFactor a g + 4
+
+noncomputable def stableLimit (n : ℕ) (a g κ u : ℝ) : ℕ :=
+  let N := Nat.ceil (1400 * Real.log (21 / (15774 * a * (κ * u) + 30000 * (g * u))))
+  if N ≤ 200000 * n then N else min (30 * n) (Nat.ceil (5040 * Real.log (21 / u)))
+
+/-- **CG as the inner solver in SPIR, from standard error bounds (IE-43).** If `a`, `b`, `g`, `q`
+are polynomials in the dimensions, the precision condition and the error bound have the form
+`κ u ≤ 1 / poly` and `poly κ u ‖c‖`. -/
+theorem cg_inner_solver_stable {m n d : ℕ} (hn : 0 < n)
+    {u s κ a b g q : ℝ} (hu : 0 < u) (hs : 0 < s) (hκ : 1 ≤ κ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hg : 1 ≤ g) (hq : 0 ≤ q)
+    (A : Rect m n) (S : Rect d m) (B : Rect d n) (R : Mat n)
+    (upper : ∀ x, norm (A *ᵥ x) ≤ s * norm x)
+    (lower : ∀ x, s * norm x ≤ κ * norm (A *ᵥ x))
+    (distortion : ∀ x, (1 - 9 / 10) * norm (A *ᵥ x) ≤ norm (S *ᵥ A *ᵥ x) ∧
+      norm (S *ᵥ A *ᵥ x) ≤ (1 + 9 / 10) * norm (A *ᵥ x))
+    (sketch : ∀ x, norm (sub (B *ᵥ x) (S *ᵥ A *ᵥ x)) ≤ b * u * s * norm x)
+    (qr : StableQR B R q u s)
+    (small : stableSmall a b g q * (κ * u) ≤ 1)
+    (op : ℕ → Vec n → Vec n) (apply : StableApply A R a u s op) (F : StableCG n g u)
+    (c c' : Vec n) (input : norm (sub c' c) ≤ u * norm c) :
+    let M := (R⁻¹)ᵀ * Aᵀ * A * R⁻¹
+    IsUnit R.det ∧ IsUnit M.det ∧ ∃ k,
+      k ≤ stableLimit n a g κ u ∧
+      (k = stableLimit n a g κ u ∨ (stableCG F op c' k).r = 0) ∧
+      (∀ i < k, (stableCG F op c' i).r ≠ 0) ∧
+      stableLimit n a g κ u ≤ Nat.ceil (5040 * Real.log (21 / u)) ∧
+      (∀ i < k, F.dot 1 i (stableCG F op c' i).p (op i (stableCG F op c' i).p) ≠ 0 ∧
+        F.dot 0 i (stableCG F op c' i).r (stableCG F op c' i).r ≠ 0) ∧
+      norm (sub (stableCG F op c' k).x (M⁻¹ *ᵥ c)) ≤ stableError n a g * (κ * u) * norm c := by
+  sorry
+
 end Spir
 
 end IE43

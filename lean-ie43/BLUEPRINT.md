@@ -18,7 +18,7 @@
 
 ## Operation-level theorem
 
-This part has no separate paper proof yet. The table lists the files in reading order.
+Paper proof: [`../proofs/03_operation_level_theorem.md`](../proofs/03_operation_level_theorem.md). The table lists the files in reading order.
 
 | Step | Lean 4 File |
 |---|---|
@@ -32,3 +32,5 @@ This part has no separate paper proof yet. The table lists the files in reading 
 | CG stopped at $\min(30n,\lceil5040\log(21/u)\rceil)$: perturbed Lanczos matrix and a short polynomial filter | `Proof/Normalized.lean`, `Proof/Commutator.lean`, `Proof/Tridiagonal.lean`, `Proof/Coordinates.lean`, `Proof/Transfer.lean`, `Proof/ShortFilter.lean`, `Proof/CutoffBound.lean` |
 | First stop and the combined theorem | `Proof/Algorithm.lean`, `Proof/BudgetUniform.lean`, `Proof/Catalog.lean` |
 | Link from `Catalog.ie43_price` to the statement in `Challenge.lean`, the 64 x 64 example, and existence of the QR loop and the solves | `Proof/Bridge.lean` |
+| The general form, from standard error bounds | `Proof/Stable.lean` |
+| The operation-level hypotheses can be met; fused multiply-add as a special case | `Proof/Realizable.lean` |

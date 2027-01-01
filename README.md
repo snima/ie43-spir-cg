@@ -7,9 +7,11 @@
 
 ## Operation-level theorem (31 December 2026)
 
-`IE43.Spir.cg_inner_solver` in [`lean-ie43/Challenge.lean`](lean-ie43/Challenge.lean) states the inner-solver question directly for rounded arithmetic. The Householder QR loop, both triangular solves, the products with $A$ and $A^\top$, and the CG recurrence are written out operation by operation, with one relative error of size at most $u$ in each operation. The accuracy of the QR factor and of the solves is proved, not assumed. The proof is in [`lean-ie43/Proof/Bridge.lean`](lean-ie43/Proof/Bridge.lean) and [`lean-ie43/Proof/Catalog.lean`](lean-ie43/Proof/Catalog.lean).
+`IE43.Spir.cg_inner_solver` in [`lean-ie43/Challenge.lean`](lean-ie43/Challenge.lean) states the inner-solver question directly for rounded arithmetic. The Householder QR loop, both triangular solves, the products with $A$ and $A^\top$, and the CG recurrence are written out operation by operation, with one relative error of size at most $u$ in each operation. The accuracy of the QR factor and of the solves is proved, not assumed. The readable proof is [`proofs/03_operation_level_theorem.md`](proofs/03_operation_level_theorem.md). The Lean proof is in [`lean-ie43/Proof/Bridge.lean`](lean-ie43/Proof/Bridge.lean) and [`lean-ie43/Proof/Catalog.lean`](lean-ie43/Proof/Catalog.lean).
 
-**Hypotheses.**
+`IE43.Spir.cg_inner_solver_stable` is a more general form. It assumes only standard error bounds: a backward stable QR factor, backward stable triangular solves, and stable products, dots and updates. It does not fix an implementation and has no bound on $d$. Any blocked QR that is backward stable is allowed. The dimension factors of these bounds enter the precision condition and the error bound explicitly.
+
+**Hypotheses of the operation-level form.**
 
 - $A$ is $m\times n$ with full column rank. The sketch has distortion at most $0.9$ on the range of $A$ and $n\le d\le n^3$ rows.
 - The stored sketch $B$ satisfies $\|Bx-SAx\|\le b\,u\,s\,\|x\|$, where $s$ bounds $\|A\|_2$. This is the stable sketch application of the catalog entry.
@@ -22,11 +24,13 @@
 **Limits.**
 
 - Each operation has a relative error of at most $u$. Overflow and underflow are not modelled.
-- QR is the unblocked Householder loop with separate products and sums, and the solves are by substitution. Blocked QR, LAPACK and fused multiply-add are not covered.
+- The operation-level form covers the unblocked Householder loop, substitution and left-to-right sums. Fused multiply-add is included as the case with zero product error (`IE43.Realizable.fma_dot`). For blocked QR, use the general form together with a backward error bound for that QR. That bound is not proved here.
 - Stability of the sketch application is a hypothesis.
 - The constants are very large, and the result is theoretical. In binary64 with $m=n=64$ and $b=0$, the condition holds only for $\kappa$ up to about $1.29$. The polynomial $C$ is far too large to be a useful number there; the $1/30000$ in the example comes from a sharper two-case bound inside the proof (`IE43.Bridge.cg_price`).
-- The preprint in `paper/` and the argument in `proofs/02_ie43_complete_paper_proof.md` cover only the earlier results below. The operation-level theorem has no separate paper proof here yet.
+- The preprint in `paper/` and the argument in `proofs/02_ie43_complete_paper_proof.md` cover only the earlier results below.
 - The Lean statement and proof have not had an independent human review.
+
+The file `lean-ie43/Proof/Realizable.lean` shows that the operation-level hypotheses can always be met, for every admissible $A$, $S$ and $B$.
 
 ## Earlier results
 
@@ -49,10 +53,10 @@ We give a self-contained **Telescoping-Lyapunov proof** (no Greenbaum–Strakoš
 
 | Check | Command | Result |
 |---|---|---|
-| Full Lean 4 build | `cd lean-ie43 && lake build` | `exit 0` (`3356 jobs`) |
+| Full Lean 4 build | `cd lean-ie43 && lake build` | `exit 0` (`3358 jobs`) |
 | Boundary, keyword, type-equality & axiom check | `cd lean-ie43 && python3 scripts/check_boundary.py` | `ALL BOUNDARY AND AXIOM CHECKS PASSED` (`Classical.choice`, `Quot.sound`, `propext`) |
 | Negative controls (two false statements) | `cd lean-ie43 && bash scripts/negative_control.sh` | `PASS` |
-| Kernel replay, one module at a time | `cd lean-ie43 && lake env leanchecker <module>` | `exit 0` for all 35 modules |
+| Kernel replay, one module at a time | `cd lean-ie43 && lake env leanchecker <module>` | `exit 0` for all 37 modules |
 | SymPy / exact-rational constant certification | `python3 code/verify_ie43_proof_sympy.py` | `exit 0` |
 | Adversarial stress tests (`η = 0.9`, `κ₂(M) = 361`) | `python3 code/adversarial_eta09_test.py` | `330/330 PASS` (`fwd/(κu) ≤ 3.04`, zero drift) |
 
@@ -60,6 +64,7 @@ We give a self-contained **Telescoping-Lyapunov proof** (no Greenbaum–Strakoš
 
 - `lean-ie43/` — Lean 4 formalization (`Challenge.lean`, `Solution.lean`, `Proof/*.lean`, `BLUEPRINT.md`, `scripts/`)
 - `proofs/02_ie43_complete_paper_proof.md` — Complete audited paper proof with explicit constants
+- `proofs/03_operation_level_theorem.md` — Proof of the operation-level theorem and its general form
 - `code/` — SymPy/rational certification and adversarial floating-point stress tests
 
 ## Paper (PDF)

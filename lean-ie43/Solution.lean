@@ -6,12 +6,13 @@ Authors: Nima Sahraneshinsamani
 import Challenge
 import Proof.Main
 import Proof.Bridge
+import Proof.Stable
 
 /-!
 # IE-43 Verified Solution
 
 Proves the exact targets `IE43.ie43_abstract_cg_stability`, `IE43.ie43_spir_cg_corollary`,
-`IE43.Spir.cg_inner_solver` and `IE43.Spir.diagonal_example` from `Challenge.lean` with zero `sorry` and standard Lean axioms only.
+`IE43.Spir.cg_inner_solver`, `IE43.Spir.cg_inner_solver_stable` and `IE43.Spir.diagonal_example` from `Challenge.lean` with zero `sorry` and standard Lean axioms only.
 -/
 
 namespace IE43.Solution
@@ -107,6 +108,33 @@ theorem diagonal_example {b : ℝ} (hb : 0 ≤ b) (hb' : b ≤ 10 ^ 6) (B R : Ma
       (∀ i < k, pq L op i (cg L op c' i).p ≠ 0 ∧ rr L i (cg L op c' i).r ≠ 0) ∧
       norm (sub (cg L op c' k).x (M⁻¹ *ᵥ c)) ≤ 1 / 30000 * norm c := by
   exact IE43.Bridge.diagonal_example hb hb' B R sketch qr op apply L c c' input
+
+/-- **CG as the inner solver in SPIR, from standard error bounds** — exact type match to
+`IE43.Spir.cg_inner_solver_stable`. -/
+theorem cg_inner_solver_stable {m n d : ℕ} (hn : 0 < n)
+    {u s κ a b g q : ℝ} (hu : 0 < u) (hs : 0 < s) (hκ : 1 ≤ κ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hg : 1 ≤ g) (hq : 0 ≤ q)
+    (A : Rect m n) (S : Rect d m) (B : Rect d n) (R : Mat n)
+    (upper : ∀ x, norm (A *ᵥ x) ≤ s * norm x)
+    (lower : ∀ x, s * norm x ≤ κ * norm (A *ᵥ x))
+    (distortion : ∀ x, (1 - 9 / 10) * norm (A *ᵥ x) ≤ norm (S *ᵥ A *ᵥ x) ∧
+      norm (S *ᵥ A *ᵥ x) ≤ (1 + 9 / 10) * norm (A *ᵥ x))
+    (sketch : ∀ x, norm (sub (B *ᵥ x) (S *ᵥ A *ᵥ x)) ≤ b * u * s * norm x)
+    (qr : StableQR B R q u s)
+    (small : stableSmall a b g q * (κ * u) ≤ 1)
+    (op : ℕ → Vec n → Vec n) (apply : StableApply A R a u s op) (F : StableCG n g u)
+    (c c' : Vec n) (input : norm (sub c' c) ≤ u * norm c) :
+    let M := (R⁻¹)ᵀ * Aᵀ * A * R⁻¹
+    IsUnit R.det ∧ IsUnit M.det ∧ ∃ k,
+      k ≤ stableLimit n a g κ u ∧
+      (k = stableLimit n a g κ u ∨ (stableCG F op c' k).r = 0) ∧
+      (∀ i < k, (stableCG F op c' i).r ≠ 0) ∧
+      stableLimit n a g κ u ≤ Nat.ceil (5040 * Real.log (21 / u)) ∧
+      (∀ i < k, F.dot 1 i (stableCG F op c' i).p (op i (stableCG F op c' i).p) ≠ 0 ∧
+        F.dot 0 i (stableCG F op c' i).r (stableCG F op c' i).r ≠ 0) ∧
+      norm (sub (stableCG F op c' k).x (M⁻¹ *ᵥ c)) ≤ stableError n a g * (κ * u) * norm c := by
+  exact IE43.Stable.cg_inner_solver_stable hn hu hs hκ ha hb hg hq A S B R upper lower distortion
+    sketch qr small op apply F c c' input
 
 end Spir
 
